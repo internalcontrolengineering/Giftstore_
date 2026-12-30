@@ -742,12 +742,19 @@
     // Tracks the boxId we ourselves started revealing (to avoid re-opening from our own echo)
     let locallyStartedRevealId = null;
 
+    let cloudSyncReady = null;
+
     function applyRemoteState(remoteData) {
       if (!remoteData) return;
       const remoteState = normalizeState(remoteData);
       const remoteUpdatedAt = remoteState.updatedAt || 0;
-      // Accept remote if strictly newer OR equal timestamps but different content
-      if (remoteUpdatedAt < (appState.updatedAt || 0)) return;
+
+      // Si en la nube ya existe contraseña y en local no, NO la descartes por updatedAt
+      const remoteHasPassword = Boolean(remoteState.configPassword);
+      const localHasPassword = Boolean(appState.configPassword);
+      const shouldForceRemote = remoteHasPassword && !localHasPassword;
+
+      if (!shouldForceRemote && remoteUpdatedAt < (appState.updatedAt || 0)) return;
 
       const prevActiveReveal = appState.activeReveal;
       const remoteActiveReveal = remoteState.activeReveal;
@@ -759,7 +766,7 @@
       const sameBoxes = JSON.stringify(remoteState.boxes) === JSON.stringify(appState.boxes);
       const sameGifts = JSON.stringify(remoteState.gifts) === JSON.stringify(appState.gifts);
       const sameTraps = JSON.stringify(remoteState.trapMessages) === JSON.stringify(appState.trapMessages);
-      const samePw = remoteState.configPassword === appState.configPassword;
+      const samePw = (remoteState.configPassword || null) === (appState.configPassword || null);
       const sameMuted = remoteState.muted === appState.muted;
       const sameReveal =
         (prevActiveReveal?.boxId || null) === (remoteActiveReveal?.boxId || null) &&
@@ -768,7 +775,11 @@
       if (sameOpened && sameBoxes && sameGifts && sameTraps && samePw && sameMuted && sameReveal) return;
 
       isApplyingRemoteState = true;
-      appState = remoteState;
+      appState = {
+        ...remoteState,
+        // Conserva la contraseña de la nube si ya existe
+        configPassword: remoteState.configPassword || appState.configPassword || null
+      };
       writeLocalStorage(appState);
       isApplyingRemoteState = false;
 
@@ -809,87 +820,80 @@
       }
     }
 
+    async function fetchRemoteStateOnce() {
+      const { data, error } = await supabase
+        .from(TABLE_NAME)
+        .select('data, updated_at')
+        .eq('id', STATE_ID)
+        .maybeSingle();
+
+      if (error) throw error;
+      return data?.data ? normalizeState(data.data) : null;
+    }
+
     async function initSupabasePersistence() {
-      try {
-        // Fetch current remote state
-        const { data, error } = await supabase
-          .from(TABLE_NAME)
-          .select('data, updated_at')
-          .eq('id', STATE_ID)
-          .maybeSingle();
+      cloudSyncReady = (async () => {
+        try {
+          const remote = await fetchRemoteStateOnce();
 
-        if (error) {
-          console.warn('No se pudo leer estado de Supabase:', error.message, error);
-          if (error.message && (error.message.includes('permission denied') || error.code === '42501')) {
-            showToast('⚠️ Supabase: ejecuta el SQL de GRANT + políticas (ver consola)');
-            console.error(
-              '%c[Estantería] Ejecuta este SQL en Supabase SQL Editor:',
-              'color:#d4af37;font-weight:bold',
-              `\nGRANT SELECT, INSERT, UPDATE ON public.estanteria_regalos_state TO anon;\n` +
-              `ALTER PUBLICATION supabase_realtime ADD TABLE estanteria_regalos_state;\n` +
-              `ALTER TABLE estanteria_regalos_state ENABLE ROW LEVEL SECURITY;\n` +
-              `DROP POLICY IF EXISTS "estanteria_anon_all" ON estanteria_regalos_state;\n` +
-              `CREATE POLICY "estanteria_anon_all" ON estanteria_regalos_state FOR ALL TO anon USING (true) WITH CHECK (true);`
-            );
+          if (remote) {
+            cloudReady = true;
+            const localHasContent =
+              appState.gifts.length > 0 ||
+              appState.trapMessages.length > 0 ||
+              appState.boxes.length > 0 ||
+              appState.openedIds.length > 0;
+
+            // Si la nube ya tiene contraseña, SIEMPRE manda la nube
+            if (remote.configPassword) {
+              isApplyingRemoteState = true;
+              appState = {
+                ...remote,
+                updatedAt: Math.max(remote.updatedAt || 0, appState.updatedAt || 0)
+              };
+              writeLocalStorage(appState);
+              isApplyingRemoteState = false;
+              syncMuteIcon();
+              rebuildShelfAndBoxes();
+              renderConfigLists();
+            } else if ((remote.updatedAt || 0) > (appState.updatedAt || 0)) {
+              applyRemoteState(remote);
+            } else if (localHasContent || appState.configPassword) {
+              await saveToSupabase(appState);
+            }
           } else {
-            showToast('Error leyendo la nube: ' + error.message);
-          }
-        } else if (data && data.data) {
-          cloudReady = true;
-          const remote = normalizeState(data.data);
-          const localHasContent =
-            appState.gifts.length > 0 ||
-            appState.trapMessages.length > 0 ||
-            appState.boxes.length > 0 ||
-            appState.openedIds.length > 0 ||
-            appState.configPassword;
-
-          // Prefer the newer one
-          if ((remote.updatedAt || 0) > (appState.updatedAt || 0)) {
-            applyRemoteState(data.data);
-          } else if (localHasContent) {
-            // Push local to cloud
             await saveToSupabase(appState);
           }
-        } else {
-          // No remote row yet → create it with current local state
-          await saveToSupabase(appState);
-        }
 
-        // Realtime subscription
-        if (realtimeChannel) {
-          supabase.removeChannel(realtimeChannel);
-        }
-        realtimeChannel = supabase
-          .channel('estanteria-regalos-realtime')
-          .on(
-            'postgres_changes',
-            {
-              event: '*',
-              schema: 'public',
-              table: TABLE_NAME,
-              filter: `id=eq.${STATE_ID}`
-            },
-            (payload) => {
-              console.log('Realtime event:', payload.eventType);
-              if (payload.new && payload.new.data) {
-                applyRemoteState(payload.new.data);
+          if (realtimeChannel) {
+            supabase.removeChannel(realtimeChannel);
+          }
+          realtimeChannel = supabase
+            .channel('estanteria-regalos-realtime')
+            .on(
+              'postgres_changes',
+              {
+                event: '*',
+                schema: 'public',
+                table: TABLE_NAME,
+                filter: `id=eq.${STATE_ID}`
+              },
+              (payload) => {
+                if (payload.new && payload.new.data) {
+                  applyRemoteState(payload.new.data);
+                }
               }
-            }
-          )
-          .subscribe((status, err) => {
-            console.log('Realtime status:', status, err || '');
-            if (status === 'SUBSCRIBED') {
-              cloudReady = true;
-              console.log('Realtime conectado a Supabase');
-            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-              showToast('Realtime no conectado — revisa que la tabla esté en supabase_realtime');
-            }
-          });
-      } catch (e) {
-        console.warn('Persistencia Supabase no disponible, usando solo local:', e);
-        showToast('Sin conexión a Supabase');
-      }
+            )
+            .subscribe((status) => {
+              if (status === 'SUBSCRIBED') cloudReady = true;
+            });
+        } catch (e) {
+          console.warn('Persistencia Supabase no disponible:', e);
+          showToast('Sin conexión a Supabase');
+        }
+      })();
+
+      return cloudSyncReady;
     }
 
     // =========================================================================
@@ -2051,22 +2055,50 @@
     });
 
     async function openConfig() {
-      // First time: set password
+      if (cloudSyncReady) {
+        await cloudSyncReady;
+      }
+
+      // Verificación en vivo contra Supabase para evitar configurar dos veces
+      try {
+        const remote = await fetchRemoteStateOnce();
+        if (remote?.configPassword) {
+          appState.configPassword = remote.configPassword;
+          writeLocalStorage(appState);
+        }
+      } catch (e) {
+        // Si no hay red, caer al valor local ya sincronizado
+      }
+
       if (!appState.configPassword) {
         const result = await showPasswordModal({
           title: 'Define una contraseña',
-          description: 'Esta será la contraseña para abrir la configuración en todos los dispositivos. Guárdala bien.',
+          description: 'Esta contraseña solo se configura una vez y protegerá la configuración en todos los dispositivos.',
           needConfirm: true
         });
         if (!result.ok) return;
+
+        // Re-chequear justo antes de guardar por si otro dispositivo la creó en paralelo
+        try {
+          const latest = await fetchRemoteStateOnce();
+          if (latest?.configPassword) {
+            appState.configPassword = latest.configPassword;
+            writeLocalStorage(appState);
+            showToast('La contraseña ya fue configurada en otro dispositivo.');
+            return openConfig();
+          }
+        } catch (e) {}
+
         appState.configPassword = result.password;
-        saveState();
-        showToast('Contraseña definida y guardada en la nube');
+        const now = Date.now();
+        appState.updatedAt = now;
+        const saved = await saveToSupabase(appState);
+        writeLocalStorage(appState);
+        showToast(saved ? 'Contraseña guardada en Supabase' : 'Guardada local; revisa conexión a Supabase');
       } else {
-        // Ask for existing password
         const result = await showPasswordModal({
           title: 'Contraseña de configuración',
-          description: 'Ingresa la contraseña para acceder al panel de configuración.',
+          description: 'Ingresa la contraseña configurada previamente para acceder.',
           needConfirm: false
         });
         if (!result.ok) return;
