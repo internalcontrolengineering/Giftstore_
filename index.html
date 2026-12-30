@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Giftstore | Año Nuevo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-obsidian: #090706;
+      --gold: #d4af37;
+      --gold-bright: #f5df8c;
+      --parchment: #f3e5c2;
+      --parchment-dark: #d2b47c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 22%, #0b1c48 0%, #050d26 58%, #020512 100%);
+      color: #f6efe2;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    .font-serif-luxury {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    #scene-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Glassmorphism luxury HUD */
+    .glass-pill {
+      background: rgba(18, 13, 10, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 179, 0.14);
+    }
+
+    .gold-btn {
+      background: linear-gradient(135deg, #b88a28 0%, #e7c767 48%, #9f731c 100%);
+      color: #1a1207;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(212, 175, 55, 0.28);
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    .gold-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .gold-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Scrollbar for config drawer */
+    .luxury-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .luxury-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .luxury-scroll::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 55, 0.35);
+      border-radius: 999px;
+    }
+
+    /* Scroll Unroll Modal */
+    #reveal-modal {
+      background: rgba(4, 3, 2, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    #reveal-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #fireworks-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .scroll-wrapper {
+      position: relative;
+      z-index: 20;
+      width: min(92vw, 540px);
+      transform: scaleY(0.08) translateY(20px);
+      opacity: 0;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+      transform-origin: center center;
+    }
+
+    #reveal-modal.open .scroll-wrapper {
+      transform: scaleY(1) translateY(0);
+      opacity: 1;
+    }
+
+    .scroll-rod {
+      height: 22px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #4b2d0c 0%, #c89d3c 18%, #fae59c 50%, #b88928 82%, #3f2408 100%);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), inset 0 2px 3px rgba(255, 255, 255, 0.5);
+      position: relative;
+      z-index: 3;
+    }
+
+    .scroll-rod::before,
+    .scroll-rod::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 28px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #f3d67a 0%, #8c6115 100%);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    }
+    .scroll-rod::before { left: -8px; }
+    .scroll-rod::after { right: -8px; }
+
+    .scroll-body {
+      background:
+        radial-gradient(circle at 12% 15%, rgba(122, 82, 33, 0.16), transparent 40%),
+        radial-gradient(circle at 88% 85%, rgba(122, 82, 33, 0.18), transparent 42%),
+        linear-gradient(180deg, #e2c792 0%, #f5e8c8 12%, #f4e6c4 88%, #dcc088 100%);
+      color: #2b1a0c;
+      border-left: 2px solid rgba(133, 93, 36, 0.45);
+      border-right: 2px solid rgba(133, 93, 36, 0.45);
+      box-shadow: inset 0 0 36px rgba(120, 78, 28, 0.25), 0 24px 60px rgba(0, 0, 0, 0.7);
+      padding: 22px 24px 26px;
+      position: relative;
+    }
+
+    .scratch-stage {
+      position: relative;
+      width: 100%;
+      height: 210px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(184, 138, 40, 0.55);
+      box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.25);
+      background: linear-gradient(135deg, #fffdf7 0%, #f3e4bf 100%);
+    }
+
+    #scratch-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+      z-index: 4;
+      transition: opacity 0.35s ease;
+    }
+    #scratch-canvas.cleared {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #scratch-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Virtual coin cursor */
+    #virtual-coin {
+      position: fixed;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 60;
+      transform: translate(-50%, -50%) scale(0.85);
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+      background: radial-gradient(circle at 30% 30%, #fff4bd 0%, #e5be4d 45%, #8a5e10 100%);
+      border: 2px solid #fff0b3;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 0 6px rgba(255, 255, 255, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 700;
+      color: #4f3105;
+      font-size: 18px;
+    }
+
+    #virtual-coin.active {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+
+    /* Config Drawer */
+    #config-drawer {
+      transform: translateX(100%);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #config-drawer.open {
+      transform: translateX(0);
+    }
+
+    /* Toast */
+    #toast {
+      transform: translate(-50%, 20px);
+      opacity: 0;
+      transition: all 0.28s ease;
+      pointer-events: none;
+    }
+    #toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    /* Password modal */
+    #password-modal {
+      background: rgba(4, 3, 2, 0.88);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #password-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Scene Canvas -->
+  <canvas id="scene-canvas"></canvas>
+
+    <!-- Hover tooltip for 3D box -->
+    <div id="box-tooltip" class="fixed z-30 pointer-events-none hidden glass-pill rounded-lg px-3 py-1.5 text-xs text-amber-100"></div>
+
+    <!-- Config icon fixed at bottom-right -->
+    <div class="fixed bottom-4 right-4 z-30 pointer-events-auto">
+      <button id="btn-config" title="Configuración" aria-label="Abrir configuración"
+        class="glass-pill w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-amber-300 hover:text-amber-100 hover:rotate-45 transition-all duration-300">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </button>
+    </div>
+
+  <!-- Config Backdrop & Drawer -->
+  <div id="config-backdrop" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs hidden"></div>
+  <aside id="config-drawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-[#120d0a] border-l border-amber-500/25 shadow-2xl flex flex-col">
+    <div class="px-5 py-4 border-b border-amber-500/20 flex items-center justify-between">
+      <div>
+        <h2 class="font-serif-luxury text-2xl text-amber-200 font-semibold">Configuración</h2>
+        <p class="text-xs text-amber-100/60">Regalos, cajas trampa y mezcla aleatoria</p>
+      </div>
+      <button id="btn-close-config" class="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-amber-200">
+        ✕
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto luxury-scroll px-5 py-4 space-y-6">
+      <!-- Gifts Section -->
+      <section class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-300">
+            Lista de Regalos (<span id="gifts-count">0</span>)
+          </h3>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="new-gift-input" type="text" placeholder="Ej. Cena de gala, Perfume..."
+            class="flex-1 rounded-xl bg-white/5 border border-amber-500/25 px-3 py-2 text-sm text-amber-50 placeholder:text-amber-100/35 focus:outline-none focus:border-amber-400" />
+          <button id="btn-add-gift" class="gold-btn rounded-xl px-4 py-2 text-sm">Agregar</button>
+        </div>
+
+        <details class="rounded-xl bg-white/[0.03] border border-amber-500/15 p-3">
+          <summary class="text-xs text-amber-200/80 cursor-pointer font-medium">Pegar varios regalos (uno por línea)</summary>
+          <textarea id="bulk-gifts-textarea" rows="4" placeholder="Reloj dorado&#10;Viaje a la playa&#10;Vino reserva"
+            class="mt-2 w-full rounded-lg bg-black/35 border border-amber-500/20 p-2.5 text-xs text-amber-100 focus:outline-none focus:border-amber-400"></textarea>
+          <button id="btn-bulk-gifts" class="mt-2 w-full rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 py-1.5 text-xs text-amber-200 font-medium">
+            Importar lista
+          </button>
+        </details>
+
+        <ul id="gifts-list" class="space-y-1.5 max-h-48 overflow-y-auto luxury-scroll pr-1"></ul>
+      </section>
+
+      <!-- Trap Messages Section -->
+      <section class="space-y-3 pt-2 border-t border-amber-500/15">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-300">
+            Mensajes Trampa (<span id="traps-count">0</span>)
+          </h3>
+          <span class="text-xs text-amber-100/65">
+            Total en estantería: <strong id="total-boxes-preview" class="text-amber-200">0</strong> cajas
+          </span>
+        </div>
+        <div class="flex gap-2">
+          <input id="new-trap-input" type="text" placeholder="Ej. Abrazo de 10 segundos, Canta un coro..."
+            class="flex-1 rounded-xl bg-white/5 border border-amber-500/25 px-3 py-2 text-sm text-amber-50 placeholder:text-amber-100/35 focus:outline-none focus:border-amber-400" />
+          <button id="btn-add-trap" class="gold-btn rounded-xl px-4 py-2 text-sm">Agregar</button>
+        </div>
+        <ul id="traps-list" class="space-y-1.5 max-h-44 overflow-y-auto luxury-scroll pr-1"></ul>
+      </section>
+
+      <!-- Password Section -->
+      <section class="space-y-3 pt-2 border-t border-amber-500/15">
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-300">
+          Contraseña de configuración
+        </h3>
+        <p class="text-xs text-amber-100/55">Cambia la contraseña que protege el panel de configuración (se sincroniza en todos los dispositivos).</p>
+        <div class="space-y-2">
+          <input id="old-password-input" type="password" placeholder="Contraseña actual"
+            class="w-full rounded-xl bg-white/5 border border-amber-500/25 px-3 py-2 text-sm text-amber-50 placeholder:text-amber-100/35 focus:outline-none focus:border-amber-400" />
+          <input id="new-password-input" type="password" placeholder="Nueva contraseña"
+            class="w-full rounded-xl bg-white/5 border border-amber-500/25 px-3 py-2 text-sm text-amber-50 placeholder:text-amber-100/35 focus:outline-none focus:border-amber-400" />
+          <input id="confirm-password-input" type="password" placeholder="Confirmar nueva contraseña"
+            class="w-full rounded-xl bg-white/5 border border-amber-500/25 px-3 py-2 text-sm text-amber-50 placeholder:text-amber-100/35 focus:outline-none focus:border-amber-400" />
+          <button id="btn-change-password" class="w-full gold-btn rounded-xl py-2.5 text-sm">
+            Cambiar contraseña
+          </button>
+        </div>
+      </section>
+
+      <!-- Media, Audio & Reset Controls -->
+      <section class="space-y-3 pt-2 border-t border-amber-500/15">
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-300">
+          Audio, TV y Reinicio
+        </h3>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-tv-audio" type="button"
+            class="rounded-xl py-2.5 px-3 text-xs font-medium bg-white/5 hover:bg-white/10 border border-amber-500/25 text-amber-200 transition flex items-center justify-center gap-2">
+            <span id="tv-audio-label">TV Mute</span>
+          </button>
+          <button id="btn-mute" type="button"
+            class="rounded-xl py-2.5 px-3 text-xs font-medium bg-white/5 hover:bg-white/10 border border-amber-500/25 text-amber-200 transition flex items-center justify-center gap-2">
+            <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+            </svg>
+            <svg id="icon-sound-off" class="w-4 h-4 hidden opacity-60" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+            </svg>
+            <span id="sound-label">Sonido: ON</span>
+          </button>
+        </div>
+        <button id="btn-reset-opened" type="button"
+          class="w-full rounded-xl py-2.5 text-xs font-medium bg-white/5 hover:bg-white/10 border border-amber-500/25 text-amber-200 transition">
+          Reiniciar cajas usadas
+        </button>
+
+        <!-- JSON Export / Import -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-export-json" type="button"
+            class="rounded-xl py-2.5 px-3 text-xs font-medium bg-white/5 hover:bg-white/10 border border-amber-500/25 text-amber-200 transition">
+            Exportar JSON
+          </button>
+          <button id="btn-import-json" type="button"
+            class="rounded-xl py-2.5 px-3 text-xs font-medium bg-white/5 hover:bg-white/10 border border-amber-500/25 text-amber-200 transition">
+            Importar JSON
+          </button>
+        </div>
+        <input id="import-json-input" type="file" accept="application/json,.json" class="hidden" />
+      </section>
+    </div>
+
+    <div class="p-4 border-t border-amber-500/20 bg-[#0d0907] space-y-2.5">
+      <button id="btn-generate-shelf" class="w-full gold-btn rounded-xl py-3 text-sm tracking-wide">
+        Generar / Aplicar Estantería (Mezcla Aleatoria)
+      </button>
+    </div>
+  </aside>
+
+  <!-- Password Modal (first time / unlock) -->
+  <div id="password-modal" class="fixed inset-0 z-[80] flex items-center justify-center p-4">
+    <div class="glass-pill rounded-2xl p-6 w-full max-w-sm space-y-4 border border-amber-500/30">
+      <h3 id="password-modal-title" class="font-serif-luxury text-xl text-amber-200 font-semibold text-center">Contraseña</h3>
+      <p id="password-modal-desc" class="text-xs text-amber-100/70 text-center"></p>
+      <input id="password-modal-input" type="password" placeholder="Contraseña"
+        class="w-full rounded-xl bg-white/5 border border-amber-500/25 px-3 py-2.5 text-sm text-amber-50 placeholder:text-amber-100/35 focus:outline-none focus:border-amber-400" />
+      <input id="password-modal-confirm" type="password" placeholder="Confirmar contraseña" class="hidden w-full rounded-xl bg-white/5 border border-amber-500/25 px-3 py-2.5 text-sm text-amber-50 placeholder:text-amber-100/35 focus:outline-none focus:border-amber-400" />
+      <div class="flex gap-2">
+        <button id="password-modal-cancel" class="flex-1 rounded-xl py-2.5 text-sm bg-white/5 hover:bg-white/10 border border-amber-500/25 text-amber-200">Cancelar</button>
+        <button id="password-modal-ok" class="flex-1 gold-btn rounded-xl py-2.5 text-sm">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scroll + Scratch Reveal Modal -->
+  <div id="reveal-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <canvas id="fireworks-canvas"></canvas>
+
+    <div id="scroll-card" class="scroll-wrapper">
+      <div class="scroll-rod"></div>
+
+      <div class="scroll-body">
+        <div class="flex items-center justify-between mb-3">
+          <span id="reveal-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-widest bg-amber-900/15 text-amber-900 border border-amber-800/25">
+            Pergamino de Año Nuevo
+          </span>
+          <span id="scratch-percent" class="text-xs font-semibold text-amber-900/75">0% raspado</span>
+        </div>
+
+        <div class="scratch-stage">
+          <!-- Hidden prize/trap underneath -->
+          <div class="absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
+            <p id="reveal-type-label" class="text-xs uppercase tracking-[0.22em] font-semibold text-amber-800/80 mb-1.5">
+              SORPRESA
+            </p>
+            <h3 id="reveal-text" class="font-serif-luxury text-3xl sm:text-4xl font-bold text-[#2b1506] leading-tight">
+              —
+            </h3>
+            <p id="reveal-sub" class="mt-2 text-xs text-amber-900/70 hidden">
+              ¡Feliz Año Nuevo! Haz clic fuera del pergamino para cerrar y bloquear la caja.
+            </p>
+          </div>
+
+          <!-- Lottery foil canvas -->
+          <canvas id="scratch-canvas"></canvas>
+        </div>
+
+      </div>
+
+      <div class="scroll-rod"></div>
+    </div>
+  </div>
+
+  <!-- Virtual Coin -->
+  <div id="virtual-coin">★</div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-14 left-1/2 z-[70] glass-pill rounded-full px-4 py-2 text-xs text-amber-200"></div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. SUPABASE REAL-TIME PERSISTENCE (tabla dedicada, no afecta otras apps)
+    // =========================================================================
+    //
+    // IMPORTANTE: Ejecuta TODO este SQL UNA VEZ en el SQL Editor de Supabase
+    // (si la tabla ya existe, igual ejecuta los GRANT y las políticas):
+    //
+    // CREATE TABLE IF NOT EXISTS estanteria_regalos_state (
+    //   id TEXT PRIMARY KEY,
+    //   data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    //   updated_at TIMESTAMPTZ DEFAULT NOW()
+    // );
+    //
+    // -- PERMISOS OBLIGATORIOS (sin esto anon no puede leer/escribir)
+    // GRANT SELECT, INSERT, UPDATE ON public.estanteria_regalos_state TO anon;
+    // GRANT SELECT, INSERT, UPDATE ON public.estanteria_regalos_state TO authenticated;
+    //
+    // -- Habilitar Realtime
+    // ALTER PUBLICATION supabase_realtime ADD TABLE estanteria_regalos_state;
+    //
+    // -- Políticas RLS
+    // ALTER TABLE estanteria_regalos_state ENABLE ROW LEVEL SECURITY;
+    //
+    // DROP POLICY IF EXISTS "estanteria_anon_select" ON estanteria_regalos_state;
+    // DROP POLICY IF EXISTS "estanteria_anon_insert" ON estanteria_regalos_state;
+    // DROP POLICY IF EXISTS "estanteria_anon_update" ON estanteria_regalos_state;
+    // DROP POLICY IF EXISTS "estanteria_anon_all" ON estanteria_regalos_state;
+    //
+    // CREATE POLICY "estanteria_anon_all" ON estanteria_regalos_state
+    //   FOR ALL TO anon USING (true) WITH CHECK (true);
+    //
+    // CREATE POLICY "estanteria_auth_all" ON estanteria_regalos_state
+    //   FOR ALL TO authenticated USING (true) WITH CHECK (true);
+    //
+    // Esta tabla es exclusiva de la Estantería de Regalos.
+    // No toca ni borra ninguna otra tabla de tu proyecto.
+
+    const SUPABASE_URL = 'https://cxbtwqaummnaswqvohhz.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4YnR3cWF1bW1uYXN3cXZvaGh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NzA2MzEsImV4cCI6MjExMjI0NjYzMX0.u0eyEVoDzIvfA1RgFVqcWtSaC48rH49H5utCDPJqMDE';
+    const TABLE_NAME = 'estanteria_regalos_state';
+    const STATE_ID = 'main';
+    const STORAGE_KEY = 'estanteria_regalos_2027_v1';
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      realtime: { params: { eventsPerSecond: 10 } }
+    });
+
+    let isApplyingRemoteState = false;
+    let realtimeChannel = null;
+    let cloudReady = false;
+
+    const DEFAULT_GIFTS = [];
+    const DEFAULT_TRAPS = [];
+
+    const BOX_PALETTES = [
+      { name: 'Esmeralda', box: 0x0f5c43, ribbon: 0xe6c462 },
+      { name: 'Burdeos',   box: 0x6e1629, ribbon: 0xf2d680 },
+      { name: 'Marino',    box: 0x13294b, ribbon: 0xd9dce3 },
+      { name: 'Dorado',    box: 0xb88b28, ribbon: 0xfff3c4 },
+      { name: 'Champán',   box: 0xc9b28b, ribbon: 0x5c1424 },
+      { name: 'Plata',     box: 0x9aa3ad, ribbon: 0x123a56 }
+    ];
+
+    function normalizeState(raw) {
+      let activeReveal = null;
+      if (raw.activeReveal && typeof raw.activeReveal === 'object' && raw.activeReveal.boxId) {
+        activeReveal = {
+          boxId: String(raw.activeReveal.boxId),
+          startedAt: Number(raw.activeReveal.startedAt || 0)
+        };
+      }
+      return {
+        gifts: Array.isArray(raw.gifts) ? raw.gifts.map(String) : [],
+        trapMessages: Array.isArray(raw.trapMessages) ? raw.trapMessages.map(String) : [],
+        openedIds: Array.isArray(raw.openedIds) ? raw.openedIds.map(String) : [],
+        muted: Boolean(raw.muted),
+        boxes: Array.isArray(raw.boxes) ? raw.boxes : [],
+        configPassword: typeof raw.configPassword === 'string' ? raw.configPassword : null,
+        activeReveal,
+        updatedAt: Number(raw.updatedAt || 0)
+      };
+    }
+
+    function createInitialState() {
+      const state = {
+        gifts: [...DEFAULT_GIFTS],
+        trapMessages: [...DEFAULT_TRAPS],
+        openedIds: [],
+        muted: false,
+        boxes: [],
+        configPassword: null,
+        activeReveal: null,
+        updatedAt: Date.now()
+      };
+      state.boxes = buildShuffledBoxes(state.gifts, state.trapMessages);
+      return state;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function buildShuffledBoxes(gifts, trapMessages) {
+      const items = [];
+      gifts.forEach((label, idx) => {
+        items.push({
+          type: 'gift',
+          label,
+          paletteIndex: (idx + Math.floor(Math.random() * BOX_PALETTES.length)) % BOX_PALETTES.length
+        });
+      });
+
+      trapMessages.forEach((msg, i) => {
+        items.push({
+          type: 'trap',
+          label: msg,
+          paletteIndex: (i + Math.floor(Math.random() * BOX_PALETTES.length)) % BOX_PALETTES.length
+        });
+      });
+
+      const mixed = shuffleArray(items);
+      const shuffledTags = shuffleArray(
+        Array.from({ length: mixed.length }, (_, i) => i + 1)
+      );
+
+      return mixed.map((entry, idx) => {
+        const shapeRoll = Math.random();
+        let w, h, d;
+        if (shapeRoll < 0.28) {
+          w = 1.05 + Math.random() * 0.35;
+          h = 0.52 + Math.random() * 0.22;
+          d = 0.72 + Math.random() * 0.24;
+        } else if (shapeRoll < 0.56) {
+          w = 0.68 + Math.random() * 0.24;
+          h = 0.96 + Math.random() * 0.34;
+          d = 0.68 + Math.random() * 0.22;
+        } else if (shapeRoll < 0.80) {
+          const s = 0.78 + Math.random() * 0.28;
+          w = s;
+          h = s * (0.92 + Math.random() * 0.16);
+          d = s * (0.85 + Math.random() * 0.22);
+        } else {
+          w = 0.82 + Math.random() * 0.28;
+          h = 0.64 + Math.random() * 0.25;
+          d = 0.92 + Math.random() * 0.26;
+        }
+        return {
+          id: `box-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          tagNumber: shuffledTags[idx],
+          type: entry.type,
+          label: entry.label,
+          paletteIndex: entry.paletteIndex,
+          dims: { w, h, d },
+          rotY: (Math.random() - 0.5) * 0.26
+        };
+      });
+    }
+
+    function loadLocalState() {
+      try {
+        let raw = null;
+        try {
+          raw = localStorage.getItem(STORAGE_KEY);
+        } catch (e) {
+          raw = null;
+        }
+
+        let localParsed = null;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.gifts) && Array.isArray(parsed.boxes)) {
+            localParsed = normalizeState(parsed);
+          }
+        }
+
+        let winParsed = null;
+        try {
+          if (typeof window.name === 'string' && window.name.startsWith('ESTANTERIA_STATE:')) {
+            const winRaw = window.name.slice('ESTANTERIA_STATE:'.length);
+            const parsedWin = JSON.parse(winRaw);
+            if (parsedWin && Array.isArray(parsedWin.gifts) && Array.isArray(parsedWin.boxes)) {
+              winParsed = normalizeState(parsedWin);
+            }
+          }
+        } catch (e) {
+          winParsed = null;
+        }
+
+        const hasContent = (s) =>
+          s && (
+            s.gifts.length > 0 ||
+            s.trapMessages.length > 0 ||
+            s.boxes.length > 0 ||
+            s.openedIds.length > 0 ||
+            s.configPassword
+          );
+
+        if (localParsed && winParsed) {
+          if (hasContent(winParsed) && (!hasContent(localParsed) || (winParsed.updatedAt || 0) > (localParsed.updatedAt || 0))) {
+            return winParsed;
+          }
+          return localParsed;
+        }
+        if (localParsed) return localParsed;
+        if (winParsed) return winParsed;
+        return createInitialState();
+      } catch (e) {
+        return createInitialState();
+      }
+    }
+
+    let appState = loadLocalState();
+
+    function writeLocalStorage(stateObj) {
+      const serialized = JSON.stringify(stateObj);
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage:', e);
+      }
+      try {
+        window.name = `ESTANTERIA_STATE:${serialized}`;
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    async function saveToSupabase(stateObj) {
+      if (isApplyingRemoteState) return false;
+      try {
+        const payload = {
+          id: STATE_ID,
+          data: {
+            gifts: stateObj.gifts,
+            trapMessages: stateObj.trapMessages,
+            openedIds: stateObj.openedIds,
+            muted: stateObj.muted,
+            boxes: stateObj.boxes,
+            configPassword: stateObj.configPassword,
+            activeReveal: stateObj.activeReveal,
+            updatedAt: stateObj.updatedAt
+          },
+          updated_at: new Date(stateObj.updatedAt).toISOString()
+        };
+        const { error } = await supabase
+          .from(TABLE_NAME)
+          .upsert(payload, { onConflict: 'id' });
+        if (error) {
+          console.warn('Error guardando en Supabase:', error.message, error);
+          if (error.message && (error.message.includes('permission denied') || error.code === '42501')) {
+            showToast('⚠️ Supabase: falta GRANT. Ejecuta el SQL de permisos.');
+          } else {
+            showToast('Error al guardar en la nube: ' + (error.message || 'desconocido'));
+          }
+          return false;
+        }
+        cloudReady = true;
+        return true;
+      } catch (e) {
+        console.warn('Error de red al guardar en Supabase:', e);
+        showToast('Sin conexión a la nube');
+        return false;
+      }
+    }
+
+    function saveState() {
+      appState.updatedAt = Date.now();
+      writeLocalStorage(appState);
+      // Fire and forget; errors shown via toast inside saveToSupabase
+      saveToSupabase(appState);
+    }
+
+    // Tracks the boxId we ourselves started revealing (to avoid re-opening from our own echo)
+    let locallyStartedRevealId = null;
+
+    function applyRemoteState(remoteData) {
+      if (!remoteData) return;
+      const remoteState = normalizeState(remoteData);
+      const remoteUpdatedAt = remoteState.updatedAt || 0;
+      // Accept remote if strictly newer OR equal timestamps but different content
+      if (remoteUpdatedAt < (appState.updatedAt || 0)) return;
+
+      const prevActiveReveal = appState.activeReveal;
+      const remoteActiveReveal = remoteState.activeReveal;
+
+      // Avoid unnecessary rebuilds if nothing meaningful changed
+      const sameOpened =
+        remoteState.openedIds.length === appState.openedIds.length &&
+        remoteState.openedIds.every(id => appState.openedIds.includes(id));
+      const sameBoxes = JSON.stringify(remoteState.boxes) === JSON.stringify(appState.boxes);
+      const sameGifts = JSON.stringify(remoteState.gifts) === JSON.stringify(appState.gifts);
+      const sameTraps = JSON.stringify(remoteState.trapMessages) === JSON.stringify(appState.trapMessages);
+      const samePw = remoteState.configPassword === appState.configPassword;
+      const sameMuted = remoteState.muted === appState.muted;
+      const sameReveal =
+        (prevActiveReveal?.boxId || null) === (remoteActiveReveal?.boxId || null) &&
+        (prevActiveReveal?.startedAt || 0) === (remoteActiveReveal?.startedAt || 0);
+
+      if (sameOpened && sameBoxes && sameGifts && sameTraps && samePw && sameMuted && sameReveal) return;
+
+      isApplyingRemoteState = true;
+      appState = remoteState;
+      writeLocalStorage(appState);
+      isApplyingRemoteState = false;
+
+      syncMuteIcon();
+      rebuildShelfAndBoxes();
+      renderConfigLists();
+
+      // --- Sync reveal animation across devices ---
+      // Someone started a reveal that we are not currently showing
+      if (
+        remoteActiveReveal &&
+        remoteActiveReveal.boxId &&
+        !appState.openedIds.includes(remoteActiveReveal.boxId) &&
+        remoteActiveReveal.boxId !== locallyStartedRevealId &&
+        activeBoxId !== remoteActiveReveal.boxId
+      ) {
+        // Open the same scroll + auto-scratch on this device
+        openRevealModal(remoteActiveReveal.boxId, { fromRemote: true });
+      }
+
+      // Someone finished / cleared the reveal — if we still have the modal open for that box, close & lock
+      if (
+        !remoteActiveReveal &&
+        prevActiveReveal &&
+        activeBoxId === prevActiveReveal.boxId &&
+        appState.openedIds.includes(prevActiveReveal.boxId)
+      ) {
+        // Modal will be closed by closeRevealAndLockBox logic; just ensure visual lock
+        if (modal.classList.contains('open')) {
+          stopAutoScratch();
+          modal.classList.remove('open');
+          stopFireworks();
+          updateCoinPosition(null, false);
+          markBoxAsOpenedVisual(prevActiveReveal.boxId);
+          activeBoxId = null;
+          locallyStartedRevealId = null;
+        }
+      }
+    }
+
+    async function initSupabasePersistence() {
+      try {
+        // Fetch current remote state
+        const { data, error } = await supabase
+          .from(TABLE_NAME)
+          .select('data, updated_at')
+          .eq('id', STATE_ID)
+          .maybeSingle();
+
+        if (error) {
+          console.warn('No se pudo leer estado de Supabase:', error.message, error);
+          if (error.message && (error.message.includes('permission denied') || error.code === '42501')) {
+            showToast('⚠️ Supabase: ejecuta el SQL de GRANT + políticas (ver consola)');
+            console.error(
+              '%c[Estantería] Ejecuta este SQL en Supabase SQL Editor:',
+              'color:#d4af37;font-weight:bold',
+              `\nGRANT SELECT, INSERT, UPDATE ON public.estanteria_regalos_state TO anon;\n` +
+              `ALTER PUBLICATION supabase_realtime ADD TABLE estanteria_regalos_state;\n` +
+              `ALTER TABLE estanteria_regalos_state ENABLE ROW LEVEL SECURITY;\n` +
+              `DROP POLICY IF EXISTS "estanteria_anon_all" ON estanteria_regalos_state;\n` +
+              `CREATE POLICY "estanteria_anon_all" ON estanteria_regalos_state FOR ALL TO anon USING (true) WITH CHECK (true);`
+            );
+          } else {
+            showToast('Error leyendo la nube: ' + error.message);
+          }
+        } else if (data && data.data) {
+          cloudReady = true;
+          const remote = normalizeState(data.data);
+          const localHasContent =
+            appState.gifts.length > 0 ||
+            appState.trapMessages.length > 0 ||
+            appState.boxes.length > 0 ||
+            appState.openedIds.length > 0 ||
+            appState.configPassword;
+
+          // Prefer the newer one
+          if ((remote.updatedAt || 0) > (appState.updatedAt || 0)) {
+            applyRemoteState(data.data);
+          } else if (localHasContent) {
+            // Push local to cloud
+            await saveToSupabase(appState);
+          }
+        } else {
+          // No remote row yet → create it with current local state
+          await saveToSupabase(appState);
+        }
+
+        // Realtime subscription
+        if (realtimeChannel) {
+          supabase.removeChannel(realtimeChannel);
+        }
+        realtimeChannel = supabase
+          .channel('estanteria-regalos-realtime')
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: TABLE_NAME,
+              filter: `id=eq.${STATE_ID}`
+            },
+            (payload) => {
+              console.log('Realtime event:', payload.eventType);
+              if (payload.new && payload.new.data) {
+                applyRemoteState(payload.new.data);
+              }
+            }
+          )
+          .subscribe((status, err) => {
+            console.log('Realtime status:', status, err || '');
+            if (status === 'SUBSCRIBED') {
+              cloudReady = true;
+              console.log('Realtime conectado a Supabase');
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              showToast('Realtime no conectado — revisa que la tabla esté en supabase_realtime');
+            }
+          });
+      } catch (e) {
+        console.warn('Persistencia Supabase no disponible, usando solo local:', e);
+        showToast('Sin conexión a Supabase');
+      }
+    }
+
+    // =========================================================================
+    // 2. SUBTLE SYNTHETIC AUDIO (Web Audio API)
+    // =========================================================================
+    const audioCtxHolder = { ctx: null };
+    function ensureAudio() {
+      if (appState.muted) return null;
+      if (!audioCtxHolder.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtxHolder.ctx = new AC();
+      }
+      if (audioCtxHolder.ctx && audioCtxHolder.ctx.state === 'suspended') {
+        audioCtxHolder.ctx.resume().catch(() => {});
+      }
+      return audioCtxHolder.ctx;
+    }
+
+    function playUnrollSound() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const bufferSize = ctx.sampleRate * 0.45;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.7));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(500, now);
+      filter.frequency.exponentialRampToValueAtTime(1400, now + 0.4);
+      filter.Q.value = 1.4;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.07, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+      noise.connect(filter).connect(gain).connect(ctx.destination);
+      noise.start(now);
+    }
+
+    let lastScratchTime = 0;
+    function playScratchTick() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      if (now - lastScratchTime < 0.065) return;
+      lastScratchTime = now;
+
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1900 + Math.random() * 1400, now);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.018, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    function playFireworkPop() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220 + Math.random() * 260, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    // =========================================================================
+    // 3. THREE.JS LUXURY NEW YEAR SHELF SCENE
+    // =========================================================================
+    const sceneCanvas = document.getElementById('scene-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: sceneCanvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x050d26, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 80);
+
+    const controls = new THREE.OrbitControls(camera, sceneCanvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.enablePan = false;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 26;
+    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.minPolarAngle = Math.PI * 0.25;
+
+    function createWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#c95d4c';
+      g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 240; i++) {
+        g.strokeStyle = i % 2 === 0 ? 'rgba(122, 41, 33, 0.24)' : 'rgba(255, 214, 178, 0.22)';
+        g.lineWidth = 1 + Math.random() * 2.5;
+        g.beginPath();
+        const y = (i / 240) * 512;
+        g.moveTo(0, y);
+        g.bezierCurveTo(170, y + (Math.random() - 0.5) * 14, 340, y + (Math.random() - 0.5) * 14, 512, y);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    const woodTex = createWoodTexture();
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      roughness: 0.36,
+      metalness: 0.12
+    });
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      roughness: 0.22,
+      metalness: 0.88
+    });
+
+    const usedBoxMat = new THREE.MeshStandardMaterial({
+      color: 0x3b3d42,
+      roughness: 0.86,
+      metalness: 0.08
+    });
+
+    const usedRibbonMat = new THREE.MeshStandardMaterial({
+      color: 0x55585e,
+      roughness: 0.9,
+      metalness: 0.05
+    });
+
+    const ambient = new THREE.AmbientLight(0xffebd2, 0.48);
+    scene.add(ambient);
+
+    const keyLight = new THREE.SpotLight(0xffe4b5, 2.2, 28, Math.PI * 0.38, 0.65, 1.2);
+    keyLight.position.set(2.5, 8.5, 7.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.PointLight(0xffb85c, 1.3, 18);
+    fillLight.position.set(-4.5, 2.5, 5.2);
+    scene.add(fillLight);
+
+    const rightRim = new THREE.PointLight(0xffe7a3, 1.1, 18);
+    rightRim.position.set(4.5, 1.2, 4.8);
+    scene.add(rightRim);
+
+    const shelfGroup = new THREE.Group();
+    scene.add(shelfGroup);
+
+    const boxesGroup = new THREE.Group();
+    scene.add(boxesGroup);
+
+    const fairyBulbs = [];
+    let fairyHaloTex = null;
+
+    function createFairyHaloTexture() {
+      if (fairyHaloTex) return fairyHaloTex;
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.35, 'rgba(255,244,210,0.65)');
+      grad.addColorStop(1, 'rgba(255,220,140,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      fairyHaloTex = new THREE.CanvasTexture(c);
+      return fairyHaloTex;
+    }
+
+    function addFairyLightString(points, bulbCount, zFront) {
+      const curve = new THREE.CatmullRomCurve3(points);
+      const wire = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, Math.max(24, bulbCount * 2), 0.016, 6, false),
+        new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.7, metalness: 0.3 })
+      );
+      shelfGroup.add(wire);
+
+      const palette = [0xffe7a0, 0xff5a5f, 0x4cd97b, 0xffd166, 0xff8fa3, 0x72efdd];
+      const haloTex = createFairyHaloTexture();
+
+      for (let i = 0; i < bulbCount; i++) {
+        const t = bulbCount === 1 ? 0.5 : i / (bulbCount - 1);
+        const pos = curve.getPoint(t);
+        const colorHex = palette[(i * 3 + Math.floor(Math.random() * 2)) % palette.length];
+
+        const socket = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.022, 0.026, 0.04, 8),
+          new THREE.MeshStandardMaterial({ color: 0x26221e, roughness: 0.5, metalness: 0.6 })
+        );
+        socket.position.set(pos.x, pos.y - 0.025, zFront);
+        shelfGroup.add(socket);
+
+        const bulbMat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 1.5,
+          roughness: 0.15,
+          metalness: 0.05
+        });
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), bulbMat);
+        bulb.position.set(pos.x, pos.y - 0.075, zFront);
+        shelfGroup.add(bulb);
+
+        const spriteMat = new THREE.SpriteMaterial({
+          map: haloTex,
+          color: colorHex,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const halo = new THREE.Sprite(spriteMat);
+        halo.position.set(pos.x, pos.y - 0.075, zFront + 0.015);
+        halo.scale.set(0.28, 0.28, 1);
+        shelfGroup.add(halo);
+
+        fairyBulbs.push({
+          mat: bulbMat,
+          haloMat: spriteMat,
+          phase: i * 0.65 + Math.random() * 1.4,
+          speed: 1.8 + Math.random() * 1.4
+        });
+      }
+    }
+
+    const backWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 20),
+      new THREE.MeshStandardMaterial({ color: 0x061336, roughness: 0.82, metalness: 0.14 })
+    );
+    backWall.position.set(0, 2, -2.5);
+    scene.add(backWall);
+
+    function buildShelfFrame(rowsCount) {
+      while (shelfGroup.children.length) shelfGroup.remove(shelfGroup.children[0]);
+      fairyBulbs.length = 0;
+
+      const shelfWidth = 9.2;
+      const shelfDepth = 1.65;
+      const rowSpacing = 1.55;
+      const baseY = -1.6;
+      const totalHeight = rowsCount * rowSpacing + 0.65;
+
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth + 0.3, totalHeight, 0.16), woodMat);
+      panel.position.set(0, baseY + totalHeight * 0.5 - 0.25, -shelfDepth * 0.45);
+      panel.receiveShadow = true;
+      shelfGroup.add(panel);
+
+      [-shelfWidth * 0.5, shelfWidth * 0.5].forEach(x => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.26, totalHeight, shelfDepth), woodMat);
+        pillar.position.set(x, baseY + totalHeight * 0.5 - 0.25, 0);
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        shelfGroup.add(pillar);
+
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.05, totalHeight, 0.08), goldMat);
+        trim.position.set(x + (x < 0 ? 0.14 : -0.14), baseY + totalHeight * 0.5 - 0.25, shelfDepth * 0.48);
+        shelfGroup.add(trim);
+      });
+
+      const zFront = shelfDepth * 0.5 + 0.07;
+      for (let r = 0; r <= rowsCount; r++) {
+        const y = baseY + r * rowSpacing;
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth + 0.2, 0.14, shelfDepth), woodMat);
+        plank.position.set(0, y, 0);
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        shelfGroup.add(plank);
+
+        const goldEdge = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth + 0.22, 0.035, 0.05), goldMat);
+        goldEdge.position.set(0, y + 0.04, shelfDepth * 0.5);
+        shelfGroup.add(goldEdge);
+
+        if (r > 0) {
+          const led = new THREE.Mesh(
+            new THREE.BoxGeometry(shelfWidth - 0.5, 0.03, 0.06),
+            new THREE.MeshBasicMaterial({ color: 0xffe6a3 })
+          );
+          led.position.set(0, y - 0.08, shelfDepth * 0.28);
+          shelfGroup.add(led);
+
+          const segs = 7;
+          const pts = [];
+          for (let s = 0; s <= segs; s++) {
+            const px = -shelfWidth * 0.47 + (s / segs) * (shelfWidth * 0.94);
+            const sag = s === 0 || s === segs ? 0.02 : Math.sin((s / segs) * Math.PI) * 0.16;
+            pts.push(new THREE.Vector3(px, y - 0.04 - sag, zFront));
+          }
+          addFairyLightString(pts, 19, zFront);
+        }
+      }
+
+      const crownY = baseY + rowsCount * rowSpacing + 0.32;
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(shelfWidth + 0.65, 0.28, shelfDepth + 0.25), woodMat);
+      crown.position.set(0, crownY, 0.05);
+      shelfGroup.add(crown);
+
+      const garlandPts = [
+        new THREE.Vector3(-4.4, crownY - 0.15, 0.85),
+        new THREE.Vector3(-2.2, crownY - 0.42, 0.92),
+        new THREE.Vector3(0, crownY - 0.22, 0.95),
+        new THREE.Vector3(2.2, crownY - 0.42, 0.92),
+        new THREE.Vector3(4.4, crownY - 0.15, 0.85)
+      ];
+      const garlandCurve = new THREE.CatmullRomCurve3(garlandPts);
+      const garland = new THREE.Mesh(
+        new THREE.TubeGeometry(garlandCurve, 40, 0.055, 8, false),
+        new THREE.MeshStandardMaterial({ color: 0x164a2e, roughness: 0.7 })
+      );
+      shelfGroup.add(garland);
+      addFairyLightString(garlandPts, 23, 0.96);
+
+      [-shelfWidth * 0.5 - 0.02, shelfWidth * 0.5 + 0.02].forEach(px => {
+        const vPts = [];
+        const steps = 8;
+        for (let s = 0; s <= steps; s++) {
+          const py = baseY + (s / steps) * (rowsCount * rowSpacing + 0.2);
+          const wave = Math.sin(s * 1.4) * 0.06;
+          vPts.push(new THREE.Vector3(px + wave, py, zFront));
+        }
+        addFairyLightString(vPts, rowsCount * 4 + 3, zFront);
+      });
+
+      const crownTopY = crownY + 0.14;
+      addCiderBottle(-3.9, crownTopY, 0.45, 0.04);
+      addCiderBottle(-3.55, crownTopY, 0.52, -0.03);
+      addChampagneFlute(-2.95, crownTopY, 0.55);
+      addChampagneFlute(-2.62, crownTopY, 0.48);
+
+      addChampagneFlute(2.65, crownTopY, 0.48);
+      addCiderBottle(3.65, crownTopY, 0.48, -0.04);
+
+      const orbColors = [0xd92638, 0xd4af37, 0x127353, 0xe8eef5];
+      [-4.25, -1.55, 1.55, 4.25].forEach((ox, i) => {
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 16, 16),
+          new THREE.MeshStandardMaterial({
+            color: orbColors[i % orbColors.length],
+            roughness: 0.2,
+            metalness: 0.82
+          })
+        );
+        orb.position.set(ox, crownTopY + 0.14, 0.72);
+        shelfGroup.add(orb);
+      });
+
+      buildLuxuryTV(0, crownTopY, 0.22);
+
+      return { baseY, rowSpacing, shelfWidth, crownTopY };
+    }
+
+    const TV_VIDEOS = [
+      'https://res.cloudinary.com/dkc3irbdr/video/upload/v1798653877/WhatsApp_Video_2026-12-30_at_12.02.33_PM_ifgg5b.mp4',
+      'https://res.cloudinary.com/dkc3irbdr/video/upload/v1798653877/WhatsApp_Video_2026-12-30_at_12.02.34_PM_rtjelr.mp4',
+      'https://res.cloudinary.com/dkc3irbdr/video/upload/v1798653877/WhatsApp_Video_2026-12-30_at_12.02.34_PM_1_ilb9kz.mp4',
+      'https://res.cloudinary.com/dkc3irbdr/video/upload/v1798653877/WhatsApp_Video_2026-12-30_at_12.02.29_PM_dqgpjv.mp4'
+    ];
+
+    let tvVideoEl = null;
+    let tvScreenMesh = null;
+    let tvPlaylistIndex = 0;
+    let tvAudioEnabled = false;
+
+    function addCiderBottle(x, y, z, rotZ = 0) {
+      const bottle = new THREE.Group();
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x16422b,
+        roughness: 0.16,
+        metalness: 0.25
+      });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.42, 16), glassMat);
+      body.position.y = 0.21;
+      body.castShadow = true;
+      bottle.add(body);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.085, 0.24, 14), glassMat);
+      neck.position.y = 0.52;
+      bottle.add(neck);
+
+      const foil = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.09, 14), goldMat);
+      foil.position.y = 0.64;
+      bottle.add(foil);
+
+      bottle.position.set(x, y, z);
+      bottle.rotation.z = rotZ;
+      shelfGroup.add(bottle);
+    }
+
+    function addChampagneFlute(x, y, z) {
+      const flute = new THREE.Group();
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf7fbff,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.08,
+        metalness: 0.05
+      });
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.015, 16), glassMat);
+      base.position.y = 0.008;
+      flute.add(base);
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.18, 10), glassMat);
+      stem.position.y = 0.1;
+      flute.add(stem);
+
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.022, 0.24, 16), glassMat);
+      cup.position.y = 0.31;
+      flute.add(cup);
+
+      flute.position.set(x, y, z);
+      shelfGroup.add(flute);
+    }
+
+    function initTvPlaylist() {
+      if (tvVideoEl) return;
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.playsInline = true;
+      video.muted = !tvAudioEnabled;
+      video.preload = 'auto';
+      video.style.display = 'none';
+
+      const playIndex = (idx) => {
+        tvPlaylistIndex = ((idx % TV_VIDEOS.length) + TV_VIDEOS.length) % TV_VIDEOS.length;
+        video.src = TV_VIDEOS[tvPlaylistIndex];
+        video.load();
+        video.play().catch(() => {});
+      };
+
+      video.addEventListener('ended', () => playIndex(tvPlaylistIndex + 1));
+      video.addEventListener('error', () => {
+        setTimeout(() => playIndex(tvPlaylistIndex + 1), 600);
+      });
+
+      document.body.appendChild(video);
+      tvVideoEl = video;
+      playIndex(0);
+
+      const unlockTv = () => {
+        if (tvVideoEl && tvVideoEl.paused) {
+          tvVideoEl.play().catch(() => {});
+        }
+      };
+      window.addEventListener('pointerdown', unlockTv, { once: true });
+    }
+
+    function buildLuxuryTV(x, y, z) {
+      initTvPlaylist();
+
+      const tvGroup = new THREE.Group();
+      const tvW = 3.25;
+      const tvH = 1.84;
+      const bezelDepth = 0.12;
+      const baseHeight = 0.06;
+      const neckHeight = 0.24;
+
+      const chassisMat = new THREE.MeshStandardMaterial({
+        color: 0x111215,
+        roughness: 0.34,
+        metalness: 0.78
+      });
+
+      const standBase = new THREE.Mesh(new THREE.BoxGeometry(1.38, baseHeight, 0.48), goldMat);
+      standBase.position.set(0, baseHeight * 0.5, 0.02);
+      standBase.castShadow = true;
+      standBase.receiveShadow = true;
+      tvGroup.add(standBase);
+
+      const contactShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.48, 0.56),
+        new THREE.MeshBasicMaterial({
+          color: 0x050302,
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false
+        })
+      );
+      contactShadow.rotation.x = -Math.PI * 0.5;
+      contactShadow.position.set(0, 0.003, 0.02);
+      tvGroup.add(contactShadow);
+
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.46, neckHeight, 0.15), chassisMat);
+      neck.position.set(0, baseHeight + neckHeight * 0.5 - 0.01, -0.02);
+      neck.castShadow = true;
+      tvGroup.add(neck);
+
+      const chassisCenterY = baseHeight + neckHeight + tvH * 0.5 - 0.03;
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(tvW, tvH, bezelDepth), chassisMat);
+      chassis.position.set(0, chassisCenterY, 0);
+      chassis.castShadow = true;
+      chassis.receiveShadow = true;
+      tvGroup.add(chassis);
+
+      const trimFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(tvW + 0.03, tvH + 0.03, bezelDepth * 0.45),
+        goldMat
+      );
+      trimFrame.position.set(0, chassisCenterY, -0.015);
+      tvGroup.add(trimFrame);
+
+      const videoTex = new THREE.VideoTexture(tvVideoEl);
+      videoTex.minFilter = THREE.LinearFilter;
+      videoTex.magFilter = THREE.LinearFilter;
+      videoTex.format = THREE.RGBFormat;
+      videoTex.encoding = THREE.sRGBEncoding;
+
+      const screenMat = new THREE.MeshBasicMaterial({ map: videoTex });
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 0.11, tvH - 0.11), screenMat);
+      screen.position.set(0, chassisCenterY, bezelDepth * 0.5 + 0.006);
+      tvGroup.add(screen);
+      tvScreenMesh = screen;
+
+      const glassOverlay = new THREE.Mesh(
+        new THREE.PlaneGeometry(tvW - 0.11, tvH - 0.11),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.08,
+          roughness: 0.06,
+          metalness: 0.15,
+          clearcoat: 1.0
+        })
+      );
+      glassOverlay.position.set(0, chassisCenterY, bezelDepth * 0.5 + 0.012);
+      tvGroup.add(glassOverlay);
+
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.018, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x38f29d })
+      );
+      led.position.set(0, chassisCenterY - tvH * 0.5 + 0.025, bezelDepth * 0.5 + 0.01);
+      tvGroup.add(led);
+
+      tvGroup.position.set(x, y, z);
+      shelfGroup.add(tvGroup);
+    }
+
+    const boxMeshes = new Map();
+
+    function createPriceTagTexture(num, isOpened) {
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 96;
+      const g = c.getContext('2d');
+      g.fillStyle = isOpened ? '#595d65' : '#fbf2d6';
+      g.fillRect(0, 0, c.width, c.height);
+      g.strokeStyle = isOpened ? '#34373d' : '#b88a28';
+      g.lineWidth = 8;
+      g.strokeRect(6, 6, c.width - 12, c.height - 12);
+
+      g.fillStyle = '#1f160d';
+      g.beginPath();
+      g.arc(24, c.height * 0.5, 8, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = isOpened ? '#cfd4dc' : '#2a1808';
+      g.font = 'bold 48px Inter, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(`#${num}`, 96, c.height * 0.52);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function createGiftBoxMesh(boxData, isOpened) {
+      const group = new THREE.Group();
+      const { w, h, d } = boxData.dims;
+      const palette = BOX_PALETTES[boxData.paletteIndex % BOX_PALETTES.length];
+
+      const bodyMat = isOpened
+        ? usedBoxMat
+        : new THREE.MeshStandardMaterial({
+            color: palette.box,
+            roughness: 0.35,
+            metalness: 0.25
+          });
+
+      const ribMat = isOpened
+        ? usedRibbonMat
+        : new THREE.MeshStandardMaterial({
+            color: palette.ribbon,
+            roughness: 0.25,
+            metalness: 0.78
+          });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.11, d + 0.05), bodyMat);
+      lid.position.y = h * 0.5 + 0.02;
+      lid.castShadow = true;
+      group.add(lid);
+
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.07, h + 0.13, 0.12), ribMat);
+      rib1.position.y = 0.02;
+      group.add(rib1);
+
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, h + 0.13, d + 0.07), ribMat);
+      rib2.position.y = 0.02;
+      group.add(rib2);
+
+      const bowY = h * 0.5 + 0.13;
+      [-0.12, 0.12].forEach(offset => {
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 10, 18), ribMat);
+        loop.position.set(offset, bowY, 0);
+        loop.rotation.y = offset < 0 ? 0.5 : -0.5;
+        group.add(loop);
+      });
+
+      const tagNumber = boxData.tagNumber || 1;
+      const tagTex = createPriceTagTexture(tagNumber, isOpened);
+      const tagMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.36, 0.22),
+        new THREE.MeshStandardMaterial({ map: tagTex, roughness: 0.45, metalness: 0.15 })
+      );
+      tagMesh.position.set(w * 0.22, -h * 0.08, d * 0.5 + 0.032);
+      tagMesh.rotation.z = -0.14;
+      group.add(tagMesh);
+
+      group.rotation.y = boxData.rotY;
+      group.userData = { boxId: boxData.id, baseY: 0 };
+
+      group.traverse(child => {
+        if (child.isMesh) child.userData.boxId = boxData.id;
+      });
+
+      return group;
+    }
+
+    function rebuildShelfAndBoxes() {
+      while (boxesGroup.children.length) boxesGroup.remove(boxesGroup.children[0]);
+      boxMeshes.clear();
+
+      const total = appState.boxes.length;
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const cols = 4;
+      const rows = total === 0 ? 2 : Math.max(2, Math.ceil(total / cols));
+
+      const { baseY, rowSpacing, shelfWidth, crownTopY } = buildShelfFrame(rows);
+      const usableW = shelfWidth - 1.2;
+      const cellW = usableW / cols;
+
+      const openedSet = new Set(appState.openedIds);
+
+      appState.boxes.forEach((boxData, index) => {
+        const row = Math.floor(index / cols);
+        const col = index % cols;
+        const isOpened = openedSet.has(boxData.id);
+
+        const mesh = createGiftBoxMesh(boxData, isOpened);
+        const maxBoxW = cellW - 0.24;
+        const scaleX = boxData.dims.w > maxBoxW ? maxBoxW / boxData.dims.w : 1;
+        mesh.scale.set(scaleX, 1, 1);
+
+        const x = -usableW * 0.5 + (col + 0.5) * cellW + (Math.random() - 0.5) * 0.12;
+        const y = baseY + 0.07 + row * rowSpacing + boxData.dims.h * 0.5;
+        const z = 0.08 + (Math.random() - 0.5) * 0.18;
+
+        mesh.position.set(x, y, z);
+        mesh.userData.baseY = y;
+        boxesGroup.add(mesh);
+        boxMeshes.set(boxData.id, mesh);
+      });
+
+      const shelfCenterY = (baseY + crownTopY + 1.1) * 0.5;
+      const shelfHeightSpan = crownTopY - baseY + 2.4;
+      const shelfWidthSpan = shelfWidth + 1.6;
+
+      camera.fov = isPortrait ? 56 : 44;
+      camera.updateProjectionMatrix();
+
+      const vFov = THREE.MathUtils.degToRad(camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov * 0.5) * camera.aspect);
+      const distV = (shelfHeightSpan * 0.5) / Math.tan(vFov * 0.5);
+      const distH = (shelfWidthSpan * 0.5) / Math.tan(hFov * 0.5);
+      const idealDist = Math.max(distV, distH) * (isPortrait ? 1.18 : 1.08);
+
+      controls.target.set(0, shelfCenterY, 0);
+      camera.position.set(0, shelfCenterY + (isPortrait ? 0.35 : 0.15), THREE.MathUtils.clamp(idealDist, 7.5, 24));
+      controls.update();
+      updateHudStats();
+    }
+
+    function markBoxAsOpenedVisual(boxId) {
+      const boxData = appState.boxes.find(b => b.id === boxId);
+      const oldMesh = boxMeshes.get(boxId);
+      if (!boxData || !oldMesh) return;
+
+      const newMesh = createGiftBoxMesh(boxData, true);
+      newMesh.position.copy(oldMesh.position);
+      newMesh.userData.baseY = oldMesh.userData.baseY;
+      boxesGroup.remove(oldMesh);
+      boxesGroup.add(newMesh);
+      boxMeshes.set(boxId, newMesh);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const tooltip = document.getElementById('box-tooltip');
+    let hoveredBoxId = null;
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function getHitBoxId(clientX, clientY) {
+      const rect = sceneCanvas.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(boxesGroup.children, true);
+      if (!hits.length) return null;
+      return hits[0].object.userData.boxId || null;
+    }
+
+    sceneCanvas.addEventListener('pointerdown', e => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    sceneCanvas.addEventListener('pointermove', e => {
+      const hitId = getHitBoxId(e.clientX, e.clientY);
+      hoveredBoxId = hitId;
+      if (!hitId) {
+        tooltip.classList.add('hidden');
+        sceneCanvas.style.cursor = 'grab';
+        return;
+      }
+      const boxData = appState.boxes.find(b => b.id === hitId);
+      const isOpened = appState.openedIds.includes(hitId);
+      tooltip.textContent = isOpened
+        ? `Caja #${boxData ? boxData.tagNumber : ''} · Ya abierta`
+        : `Caja #${boxData ? boxData.tagNumber : ''} · Clic para abrir`;
+      tooltip.style.left = `${e.clientX + 14}px`;
+      tooltip.style.top = `${e.clientY + 14}px`;
+      tooltip.classList.remove('hidden');
+      sceneCanvas.style.cursor = isOpened ? 'not-allowed' : 'pointer';
+    });
+
+    let lastTapTime = 0;
+    function toggleFullscreen() {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs) {
+        const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+        req?.call(document.documentElement)?.then(() => showToast('Pantalla completa activada')).catch(() => {});
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        exit?.call(document)?.then(() => showToast('Pantalla completa desactivada')).catch(() => {});
+      }
+    }
+
+    document.addEventListener('dblclick', e => {
+      if (e.target.closest('#config-drawer, #scroll-card, #password-modal, button, input, textarea, select')) return;
+      toggleFullscreen();
+    });
+
+    sceneCanvas.addEventListener('touchend', e => {
+      if (e.touches && e.touches.length > 0) return;
+      if (e.target.closest('#config-drawer, #scroll-card, #password-modal')) return;
+      const now = Date.now();
+      if (now - lastTapTime < 300) {
+        lastTapTime = 0;
+        toggleFullscreen();
+      } else {
+        lastTapTime = now;
+      }
+    });
+
+    sceneCanvas.addEventListener('pointerup', e => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 7) return;
+      const hitId = getHitBoxId(e.clientX, e.clientY);
+      if (!hitId) return;
+      if (appState.openedIds.includes(hitId)) {
+        showToast('Esta caja ya fue abierta y está bloqueada.');
+        return;
+      }
+      openRevealModal(hitId);
+    });
+
+    // =========================================================================
+    // 4. SCROLL + SCRATCH LOTTERY + FIREWORKS
+    // =========================================================================
+    const modal = document.getElementById('reveal-modal');
+    const scratchCanvas = document.getElementById('scratch-canvas');
+    const scratchCtx = scratchCanvas.getContext('2d');
+    const fireworksCanvas = document.getElementById('fireworks-canvas');
+    const fwCtx = fireworksCanvas.getContext('2d');
+    const virtualCoin = document.getElementById('virtual-coin');
+
+    let activeBoxId = null;
+    let isScratching = false;
+    let scratchCompleted = false;
+    let autoScratchRaf = null;
+    let fireworksParticles = [];
+    let fireworkInterval = null;
+
+    function openRevealModal(boxId, opts = {}) {
+      const fromRemote = Boolean(opts.fromRemote);
+      const boxData = appState.boxes.find(b => b.id === boxId);
+      if (!boxData) return;
+      // Already open for this box
+      if (activeBoxId === boxId && modal.classList.contains('open')) return;
+      // Already opened/locked
+      if (appState.openedIds.includes(boxId)) return;
+
+      activeBoxId = boxId;
+      scratchCompleted = false;
+      stopAutoScratch();
+
+      scratchCanvas.classList.remove('cleared');
+      scratchCanvas.style.opacity = '1';
+
+      const isTrap = boxData.type === 'trap';
+      document.getElementById('reveal-badge').textContent = isTrap ? 'Pergamino Trampa' : 'Pergamino de Regalo';
+      document.getElementById('reveal-type-label').textContent = isTrap ? 'RETO / TRAMPA DE AÑO NUEVO' : 'REGALO SORPRESA';
+      document.getElementById('reveal-text').textContent = boxData.label;
+      document.getElementById('reveal-sub').classList.add('hidden');
+      document.getElementById('scratch-percent').textContent = '0% raspado';
+
+      modal.classList.add('open');
+      playUnrollSound();
+      stopFireworks();
+
+      // Broadcast to other devices that this reveal started (only if we initiated it)
+      if (!fromRemote) {
+        locallyStartedRevealId = boxId;
+        appState.activeReveal = { boxId, startedAt: Date.now() };
+        saveState();
+      }
+
+      requestAnimationFrame(() => {
+        resizeFireworks();
+        initScratchFoil(isTrap);
+        setTimeout(() => {
+          if (modal.classList.contains('open') && !scratchCompleted) {
+            startAutoScratch();
+          }
+        }, 420);
+      });
+    }
+
+    function stopAutoScratch() {
+      if (autoScratchRaf) {
+        cancelAnimationFrame(autoScratchRaf);
+        autoScratchRaf = null;
+      }
+      updateCoinPosition(null, false);
+    }
+
+    function startAutoScratch() {
+      const stageRect = scratchCanvas.getBoundingClientRect();
+      const totalDuration = 3200;
+      const startTime = performance.now();
+      const passes = 5.5;
+
+      function step(now) {
+        if (!modal.classList.contains('open') || scratchCompleted) {
+          stopAutoScratch();
+          return;
+        }
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / totalDuration);
+
+        const sweepPhase = (progress * passes) % 1;
+        const rowT = Math.min(1, progress * 1.15);
+        const yNorm = 0.08 + rowT * 0.84;
+
+        let xNorm;
+        if (progress > 0.84) {
+          const cleanT = (progress - 0.84) / 0.16;
+          const angle = cleanT * Math.PI * 4;
+          xNorm = 0.5 + 0.48 * Math.cos(angle);
+        } else {
+          const dir = Math.floor(progress * passes) % 2 === 0 ? 1 : -1;
+          const edgeBoost = 0.48;
+          xNorm = 0.5 + dir * (sweepPhase * 2 - 1) * edgeBoost;
+        }
+
+        const clientX = stageRect.left + Math.max(0.02, Math.min(0.98, xNorm)) * stageRect.width;
+        const clientY = stageRect.top + Math.max(0.04, Math.min(0.96, yNorm)) * stageRect.height;
+
+        updateCoinPosition({ clientX, clientY }, true);
+        scratchAt(clientX, clientY, 36);
+
+        if (progress >= 1) {
+          completeReveal();
+          return;
+        }
+        autoScratchRaf = requestAnimationFrame(step);
+      }
+
+      autoScratchRaf = requestAnimationFrame(step);
+    }
+
+    function initScratchFoil(isTrap) {
+      const stage = scratchCanvas.parentElement;
+      const rect = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      scratchCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+      scratchCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+      scratchCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const grad = scratchCtx.createLinearGradient(0, 0, rect.width, rect.height);
+      if (isTrap) {
+        grad.addColorStop(0, '#c89b3c');
+        grad.addColorStop(0.5, '#f4dc8c');
+        grad.addColorStop(1, '#7a5216');
+      } else {
+        grad.addColorStop(0, '#9ba3ad');
+        grad.addColorStop(0.45, '#eef2f7');
+        grad.addColorStop(1, '#6c7480');
+      }
+      scratchCtx.globalCompositeOperation = 'source-over';
+      scratchCtx.fillStyle = grad;
+      scratchCtx.fillRect(0, 0, rect.width, rect.height);
+
+      scratchCtx.strokeStyle = 'rgba(255,255,255,0.28)';
+      scratchCtx.lineWidth = 1.5;
+      for (let x = -rect.height; x < rect.width + rect.height; x += 18) {
+        scratchCtx.beginPath();
+        scratchCtx.moveTo(x, 0);
+        scratchCtx.lineTo(x + rect.height, rect.height);
+        scratchCtx.stroke();
+      }
+
+      scratchCtx.fillStyle = 'rgba(30, 20, 8, 0.72)';
+      scratchCtx.font = '600 15px Inter, sans-serif';
+      scratchCtx.textAlign = 'center';
+      scratchCtx.fillText('RASCA AQUÍ CON LA MONEDA', rect.width * 0.5, rect.height * 0.5 + 5);
+    }
+
+    function scratchAt(clientX, clientY, radius = 26) {
+      const rect = scratchCanvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+
+      scratchCtx.globalCompositeOperation = 'destination-out';
+      scratchCtx.beginPath();
+      scratchCtx.arc(x, y, radius, 0, Math.PI * 2);
+      scratchCtx.fill();
+
+      playScratchTick();
+      evaluateScratchProgress();
+    }
+
+    function evaluateScratchProgress() {
+      const w = scratchCanvas.width;
+      const h = scratchCanvas.height;
+      if (!w || !h) return;
+
+      const img = scratchCtx.getImageData(0, 0, w, h).data;
+      let cleared = 0;
+      const step = 4;
+      let total = 0;
+      for (let i = 3; i < img.length; i += 4 * step) {
+        total++;
+        if (img[i] < 90) cleared++;
+      }
+
+      const pct = Math.min(100, Math.round((cleared / Math.max(1, total)) * 100));
+      document.getElementById('scratch-percent').textContent = `${pct}% raspado`;
+
+      if (pct >= 88 && !scratchCompleted) {
+        completeReveal();
+      }
+    }
+
+    function completeReveal() {
+      scratchCompleted = true;
+      stopAutoScratch();
+      scratchCtx.save();
+      scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+      scratchCtx.globalCompositeOperation = 'source-over';
+      scratchCtx.clearRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+      scratchCtx.restore();
+      scratchCanvas.classList.add('cleared');
+      document.getElementById('scratch-percent').textContent = '100% revelado';
+      document.getElementById('reveal-sub').classList.remove('hidden');
+      startFireworks();
+    }
+
+    function updateCoinPosition(e, show) {
+      if (!show) {
+        virtualCoin.classList.remove('active');
+        return;
+      }
+      virtualCoin.style.left = `${e.clientX}px`;
+      virtualCoin.style.top = `${e.clientY}px`;
+      virtualCoin.classList.add('active');
+    }
+
+    scratchCanvas.style.pointerEvents = 'none';
+
+    modal.addEventListener('click', e => {
+      if (e.target === modal) {
+        closeRevealAndLockBox();
+      }
+    });
+
+    function closeRevealAndLockBox() {
+      stopAutoScratch();
+      modal.classList.remove('open');
+      stopFireworks();
+      updateCoinPosition(null, false);
+
+      if (activeBoxId && !appState.openedIds.includes(activeBoxId)) {
+        appState.openedIds.push(activeBoxId);
+        appState.activeReveal = null; // clear so other devices stop the animation too
+        saveState(); // → Supabase + realtime a todos los dispositivos
+        markBoxAsOpenedVisual(activeBoxId);
+        updateHudStats();
+      } else if (appState.activeReveal) {
+        // Ensure activeReveal is cleared even if already in openedIds
+        appState.activeReveal = null;
+        saveState();
+      }
+      activeBoxId = null;
+      locallyStartedRevealId = null;
+    }
+
+    function resizeFireworks() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      fireworksCanvas.width = window.innerWidth * dpr;
+      fireworksCanvas.height = window.innerHeight * dpr;
+      fwCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function spawnBurst() {
+      const cx = window.innerWidth * (0.18 + Math.random() * 0.64);
+      const cy = window.innerHeight * (0.16 + Math.random() * 0.45);
+      const colors = ['#ffd76a', '#ff597b', '#4deeea', '#fff3c4', '#ff9f1c', '#c77dff'];
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      const count = 48;
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+        const speed = 1.8 + Math.random() * 5.2;
+        fireworksParticles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: 0.014 + Math.random() * 0.014,
+          color,
+          size: 1.8 + Math.random() * 2.4
+        });
+      }
+      playFireworkPop();
+    }
+
+    function startFireworks() {
+      stopFireworks();
+      spawnBurst();
+      setTimeout(spawnBurst, 220);
+      fireworkInterval = setInterval(spawnBurst, 620);
+    }
+
+    function stopFireworks() {
+      if (fireworkInterval) {
+        clearInterval(fireworkInterval);
+        fireworkInterval = null;
+      }
+      fireworksParticles = [];
+      fwCtx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+    }
+
+    // =========================================================================
+    // 5. PASSWORD PROTECTION + CONFIGURATION UI
+    // =========================================================================
+    const configDrawer = document.getElementById('config-drawer');
+    const configBackdrop = document.getElementById('config-backdrop');
+    const passwordModal = document.getElementById('password-modal');
+    const passwordModalTitle = document.getElementById('password-modal-title');
+    const passwordModalDesc = document.getElementById('password-modal-desc');
+    const passwordModalInput = document.getElementById('password-modal-input');
+    const passwordModalConfirm = document.getElementById('password-modal-confirm');
+    const passwordModalOk = document.getElementById('password-modal-ok');
+    const passwordModalCancel = document.getElementById('password-modal-cancel');
+
+    let passwordModalResolve = null;
+
+    function showPasswordModal({ title, description, needConfirm = false }) {
+      return new Promise((resolve) => {
+        passwordModalResolve = resolve;
+        passwordModalTitle.textContent = title;
+        passwordModalDesc.textContent = description;
+        passwordModalInput.value = '';
+        passwordModalConfirm.value = '';
+        passwordModalConfirm.classList.toggle('hidden', !needConfirm);
+        passwordModal.classList.add('open');
+        setTimeout(() => passwordModalInput.focus(), 100);
+      });
+    }
+
+    function closePasswordModal(result) {
+      passwordModal.classList.remove('open');
+      if (passwordModalResolve) {
+        passwordModalResolve(result);
+        passwordModalResolve = null;
+      }
+    }
+
+    passwordModalOk.addEventListener('click', () => {
+      const pw = passwordModalInput.value;
+      const conf = passwordModalConfirm.value;
+      if (!passwordModalConfirm.classList.contains('hidden')) {
+        // setting password
+        if (!pw || !pw.trim()) {
+          showToast('La contraseña no puede estar vacía');
+          return;
+        }
+        if (pw !== conf) {
+          showToast('Las contraseñas no coinciden');
+          return;
+        }
+        closePasswordModal({ ok: true, password: pw.trim() });
+      } else {
+        closePasswordModal({ ok: true, password: pw });
+      }
+    });
+
+    passwordModalCancel.addEventListener('click', () => {
+      closePasswordModal({ ok: false });
+    });
+
+    passwordModalInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') passwordModalOk.click();
+    });
+    passwordModalConfirm.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') passwordModalOk.click();
+    });
+
+    async function openConfig() {
+      // First time: set password
+      if (!appState.configPassword) {
+        const result = await showPasswordModal({
+          title: 'Define una contraseña',
+          description: 'Esta será la contraseña para abrir la configuración en todos los dispositivos. Guárdala bien.',
+          needConfirm: true
+        });
+        if (!result.ok) return;
+        appState.configPassword = result.password;
+        saveState();
+        showToast('Contraseña definida y guardada en la nube');
+      } else {
+        // Ask for existing password
+        const result = await showPasswordModal({
+          title: 'Contraseña de configuración',
+          description: 'Ingresa la contraseña para acceder al panel de configuración.',
+          needConfirm: false
+        });
+        if (!result.ok) return;
+        if (result.password !== appState.configPassword) {
+          showToast('Contraseña incorrecta');
+          return;
+        }
+      }
+
+      configBackdrop.classList.remove('hidden');
+      requestAnimationFrame(() => configDrawer.classList.add('open'));
+      renderConfigLists();
+    }
+
+    function closeConfig() {
+      configDrawer.classList.remove('open');
+      setTimeout(() => configBackdrop.classList.add('hidden'), 300);
+    }
+
+    document.getElementById('btn-config').addEventListener('click', openConfig);
+    document.getElementById('btn-close-config').addEventListener('click', closeConfig);
+    configBackdrop.addEventListener('click', closeConfig);
+
+    // Change password
+    document.getElementById('btn-change-password').addEventListener('click', () => {
+      const oldPw = document.getElementById('old-password-input').value;
+      const newPw = document.getElementById('new-password-input').value;
+      const confPw = document.getElementById('confirm-password-input').value;
+
+      if (!appState.configPassword) {
+        showToast('Aún no hay contraseña definida');
+        return;
+      }
+      if (oldPw !== appState.configPassword) {
+        showToast('La contraseña actual es incorrecta');
+        return;
+      }
+      if (!newPw || !newPw.trim()) {
+        showToast('La nueva contraseña no puede estar vacía');
+        return;
+      }
+      if (newPw !== confPw) {
+        showToast('Las nuevas contraseñas no coinciden');
+        return;
+      }
+
+      appState.configPassword = newPw.trim();
+      saveState();
+      document.getElementById('old-password-input').value = '';
+      document.getElementById('new-password-input').value = '';
+      document.getElementById('confirm-password-input').value = '';
+      showToast('Contraseña actualizada en todos los dispositivos');
+    });
+
+    function renderConfigLists() {
+      const giftsList = document.getElementById('gifts-list');
+      const trapsList = document.getElementById('traps-list');
+
+      document.getElementById('gifts-count').textContent = appState.gifts.length;
+      document.getElementById('traps-count').textContent = appState.trapMessages.length;
+      document.getElementById('total-boxes-preview').textContent = appState.gifts.length + appState.trapMessages.length;
+
+      giftsList.innerHTML = '';
+      appState.gifts.forEach((gift, idx) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] border border-amber-500/15 px-3 py-1.5 text-xs text-amber-100';
+        li.innerHTML = `
+          <span class="truncate">${escapeHtml(gift)}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button data-edit-gift="${idx}" class="text-amber-300 hover:text-amber-100 px-1">Editar</button>
+            <button data-del-gift="${idx}" class="text-rose-400 hover:text-rose-300 px-1">✕</button>
+          </div>
+        `;
+        giftsList.appendChild(li);
+      });
+
+      trapsList.innerHTML = '';
+      appState.trapMessages.forEach((msg, idx) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] border border-amber-500/15 px-3 py-1.5 text-xs text-amber-100';
+        li.innerHTML = `
+          <span class="truncate">${escapeHtml(msg)}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button data-edit-trap="${idx}" class="text-amber-300 hover:text-amber-100 px-1">Editar</button>
+            <button data-del-trap="${idx}" class="text-rose-400 hover:text-rose-300 px-1">✕</button>
+          </div>
+        `;
+        trapsList.appendChild(li);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    document.getElementById('btn-add-gift').addEventListener('click', () => {
+      const input = document.getElementById('new-gift-input');
+      const val = input.value.trim();
+      if (!val) return;
+      appState.gifts.push(val);
+      input.value = '';
+      saveState();
+      renderConfigLists();
+    });
+
+    document.getElementById('btn-bulk-gifts').addEventListener('click', () => {
+      const ta = document.getElementById('bulk-gifts-textarea');
+      const lines = ta.value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return;
+      appState.gifts.push(...lines);
+      ta.value = '';
+      saveState();
+      renderConfigLists();
+      showToast(`${lines.length} regalos agregados`);
+    });
+
+    document.getElementById('gifts-list').addEventListener('click', e => {
+      const editIdx = e.target.dataset.editGift;
+      const delIdx = e.target.dataset.delGift;
+      if (editIdx !== undefined) {
+        const i = Number(editIdx);
+        const updated = prompt('Editar regalo:', appState.gifts[i]);
+        if (updated && updated.trim()) {
+          appState.gifts[i] = updated.trim();
+          saveState();
+          renderConfigLists();
+        }
+      } else if (delIdx !== undefined) {
+        appState.gifts.splice(Number(delIdx), 1);
+        saveState();
+        renderConfigLists();
+      }
+    });
+
+    document.getElementById('btn-add-trap').addEventListener('click', () => {
+      const input = document.getElementById('new-trap-input');
+      const val = input.value.trim();
+      if (!val) return;
+      appState.trapMessages.push(val);
+      input.value = '';
+      saveState();
+      renderConfigLists();
+    });
+
+    document.getElementById('traps-list').addEventListener('click', e => {
+      const editIdx = e.target.dataset.editTrap;
+      const delIdx = e.target.dataset.delTrap;
+      if (editIdx !== undefined) {
+        const i = Number(editIdx);
+        const updated = prompt('Editar mensaje trampa:', appState.trapMessages[i]);
+        if (updated && updated.trim()) {
+          appState.trapMessages[i] = updated.trim();
+          saveState();
+          renderConfigLists();
+        }
+      } else if (delIdx !== undefined) {
+        appState.trapMessages.splice(Number(delIdx), 1);
+        saveState();
+        renderConfigLists();
+      }
+    });
+
+    document.getElementById('btn-generate-shelf').addEventListener('click', () => {
+      appState.openedIds = [];
+      appState.activeReveal = null;
+      appState.boxes = buildShuffledBoxes(appState.gifts, appState.trapMessages);
+      saveState();
+      rebuildShelfAndBoxes();
+      closeConfig();
+      showToast(`Estantería generada con ${appState.boxes.length} cajas mezcladas`);
+    });
+
+    document.getElementById('btn-reset-opened').addEventListener('click', () => {
+      appState.openedIds = [];
+      appState.activeReveal = null;
+      saveState();
+      rebuildShelfAndBoxes();
+      showToast('Todas las cajas han sido desbloqueadas');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        gifts: appState.gifts,
+        trapMessages: appState.trapMessages,
+        openedIds: appState.openedIds,
+        muted: appState.muted,
+        boxes: appState.boxes,
+        configPassword: appState.configPassword
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `estanteria-regalos-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('JSON exportado correctamente');
+    });
+
+    const importJsonInput = document.getElementById('import-json-input');
+    document.getElementById('btn-import-json').addEventListener('click', () => {
+      importJsonInput.value = '';
+      importJsonInput.click();
+    });
+
+    importJsonInput.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const imported = normalizeState({
+          gifts: parsed.gifts,
+          trapMessages: parsed.trapMessages ?? parsed.traps,
+          openedIds: parsed.openedIds,
+          muted: parsed.muted,
+          boxes: Array.isArray(parsed.boxes) && parsed.boxes.length
+            ? parsed.boxes
+            : buildShuffledBoxes(
+                Array.isArray(parsed.gifts) ? parsed.gifts.map(String) : [],
+                Array.isArray(parsed.trapMessages ?? parsed.traps) ? (parsed.trapMessages ?? parsed.traps).map(String) : []
+              ),
+          configPassword: parsed.configPassword ?? appState.configPassword,
+          updatedAt: Date.now()
+        });
+
+        appState = imported;
+        saveState();
+        syncMuteIcon();
+        rebuildShelfAndBoxes();
+        renderConfigLists();
+        showToast('JSON importado y guardado');
+      } catch (err) {
+        showToast('Archivo JSON inválido');
+      }
+    });
+
+    const tvAudioBtn = document.getElementById('btn-tv-audio');
+    const tvAudioLabel = document.getElementById('tv-audio-label');
+    tvAudioBtn.addEventListener('click', () => {
+      if (!tvVideoEl) return;
+      tvAudioEnabled = !tvAudioEnabled;
+      tvVideoEl.muted = !tvAudioEnabled;
+      tvAudioLabel.textContent = tvAudioEnabled ? 'TV Audio' : 'TV Mute';
+      if (tvVideoEl.paused) {
+        tvVideoEl.play().catch(() => {});
+      }
+    });
+
+    const muteBtn = document.getElementById('btn-mute');
+    const soundLabel = document.getElementById('sound-label');
+    function syncMuteIcon() {
+      document.getElementById('icon-sound-on').classList.toggle('hidden', appState.muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !appState.muted);
+      if (soundLabel) soundLabel.textContent = appState.muted ? 'Sonido: OFF' : 'Sonido: ON';
+    }
+    syncMuteIcon();
+    muteBtn.addEventListener('click', () => {
+      appState.muted = !appState.muted;
+      saveState();
+      syncMuteIcon();
+    });
+
+    function updateHudStats() {
+      const el = document.getElementById('hud-stats');
+      if (el) el.textContent = `${appState.openedIds.length}/${appState.boxes.length} abiertas`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    // =========================================================================
+    // 6. MAIN ANIMATION LOOP & RESIZE
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeFireworks();
+      rebuildShelfAndBoxes();
+    });
+
+    rebuildShelfAndBoxes();
+    initSupabasePersistence();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      for (let i = 0; i < fairyBulbs.length; i++) {
+        const b = fairyBulbs[i];
+        const cycle = (elapsed * b.speed + b.phase) % (Math.PI * 2);
+        const isOn = Math.sin(cycle) > 0.08;
+        const pulse = isOn ? (0.85 + 0.15 * Math.cos(cycle * 2)) : 0.0;
+        b.mat.emissiveIntensity = isOn ? (1.4 + pulse * 1.6) : 0.0;
+        b.haloMat.opacity = isOn ? (0.48 + pulse * 0.48) : 0.0;
+      }
+
+      boxMeshes.forEach((mesh, id) => {
+        const isTarget = id === hoveredBoxId && !appState.openedIds.includes(id);
+        const targetY = mesh.userData.baseY + (isTarget ? 0.14 : 0);
+        mesh.position.y += (targetY - mesh.position.y) * 0.14;
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      if (fireworksParticles.length) {
+        fwCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        for (let i = fireworksParticles.length - 1; i >= 0; i--) {
+          const p = fireworksParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.065;
+          p.vx *= 0.985;
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            fireworksParticles.splice(i, 1);
+            continue;
+          }
+          fwCtx.globalAlpha = p.alpha;
+          fwCtx.fillStyle = p.color;
+          fwCtx.beginPath();
+          fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          fwCtx.fill();
+        }
+        fwCtx.globalAlpha = 1;
+      }
+    }
+
+    animate();
+  </script>
+</body>
+</html>
